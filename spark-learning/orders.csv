@@ -1,0 +1,11 @@
+order_id,customer,product,quantity,price,status
+ORD-001,Alice,Laptop,1,999.99,completed
+ORD-002,Bob,Phone,2,499.99,completed
+ORD-003,Charlie,Tablet,1,299.99,pending
+ORD-004,Diana,Laptop,3,999.99,completed
+ORD-005,Eve,Headphones,5,79.99,cancelled
+ORD-006,Frank,Phone,1,499.99,pending
+ORD-007,Alice,Monitor,2,349.99,completed
+ORD-008,Bob,Tablet,4,299.99,completed
+ORD-009,Charlie,Laptop,1,999.99,cancelled
+ORD-010,Diana,Headphones,10,79.99,completed

@@ -1,0 +1,11 @@
+order_id,customer_id,product,quantity,price,status
+ORD-001,CUST-001,Laptop,1,999.99,completed
+ORD-002,CUST-002,Phone,2,499.99,completed
+ORD-003,CUST-003,Tablet,1,299.99,pending
+ORD-004,CUST-004,Laptop,3,999.99,completed
+ORD-005,CUST-005,Headphones,5,79.99,cancelled
+ORD-006,CUST-006,Phone,1,499.99,pending
+ORD-007,CUST-001,Monitor,2,349.99,completed
+ORD-008,CUST-002,Tablet,4,299.99,completed
+ORD-009,CUST-003,Laptop,1,999.99,cancelled
+ORD-010,CUST-004,Headphones,10,79.99,completed

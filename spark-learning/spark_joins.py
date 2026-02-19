@@ -1,0 +1,31 @@
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col,round,sum,count
+spark=SparkSession.builder.appName("SParkJoin").master("local[*]").getOrCreate()
+spark.sparkContext.setLogLevel("ERROR")
+customer_df=spark.read.csv("customers.csv",header=True,inferSchema=True)
+orders_df=spark.read.csv("orders_with_id.csv",header=True,inferSchema=True)
+inner=orders_df.join(
+    customer_df,
+    on="customer_id",
+    how="inner"
+)
+inner.select(
+    "order_id",
+    "customer_id",
+    "city",
+    "product",
+    "price"
+).show()
+left=orders_df.join(
+    customer_df,
+    on="customer_id",
+    how="left"
+)
+left.select(
+    "order_id",
+    "customer_name",
+    "product",
+    "status"   
+).show()
+orders_df.join(customer_df,on="customer_id",how="inner").withColumn("actual_price",col("price")*col("quantity")).groupBy("customer_name","city").agg(count("order_id").alias("total_orders"),round(sum("actual_price"),2).alias("TotalPrice")).orderBy("TotalPrice",ascending=False).show()
+spark.stop()

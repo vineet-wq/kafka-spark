@@ -1,0 +1,216 @@
+Set A:
+A1: Transformation is manupilating the data and Action is calling the dataframe to do aggregation, join etc.
+
+A2: 1 time.
+
+A3:                                                              
+|category|count|
++--------+-----+
+|       A|    2|
+|       B|    2|
++--------+-----+
+
+A4: It will create a new column 'rank' and list values from higher to lower with grouping done on bases of 'customer'.
+
+A5: 'rank' is ordering and giving ratings as per value on whole data, it can override positional value given two data points have same value.
+    'dense rank' is ordering and giving ratings as per value on whole data, it will never override positional value given two data points have same value and hence continue to give rank in numerical order.
+    'row number' is simply ordering data points in sequence.
+    
+Set B:
+A6: SELECT * FROM orders WHERE (price*quantity) > 1000.
+
+A7: It should be 'sales' inplace of 'orders'.
+
+A8: SELECT customer, sum(amount) AS total, status FROM orders WHERE status = 'completed' GROUP BY customers,status ORDER BY total desc.
+
+Set C:
+A9: Will show amount 1 entry older then current in column 'prev_amount'.
+
+A10: window_top=Window.partitionBy("customer").orderBy(col("order_value").desc())
+df.withColumn("rank",rank().over(window_top)).filter(col("rank")<=2).select("rank","customer", "order_id", "product", "order_value").orderBy("order_Value",ascending=False).limit(2).show()
+
+PART 2:
+Exercise 1:Basic Transformations >
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col,round, when,avg
+spark = SparkSession.builder.appName("Practice").master("local[*]").getOrCreate()
+
+# Dataset: Employee salaries
+data = [
+    (1, "Alice", "Engineering", 95000, "Senior"),
+    (2, "Bob", "Engineering", 75000, "Mid"),
+    (3, "Charlie", "Sales", 65000, "Junior"),
+    (4, "Diana", "Sales", 85000, "Senior"),
+    (5, "Eve", "Engineering", 70000, "Junior"),
+    (6, "Frank", "HR", 60000, "Junior"),
+    (7, "Grace", "HR", 80000, "Mid"),
+    (8, "Henry", "Sales", 90000, "Senior"),
+]
+
+columns = ["id", "name", "department", "salary", "level"]
+df = spark.createDataFrame(data, columns)
+df.select("name").show()
+df.select("id", "name", "department", "salary", "level").filter(col("department")=="Engineering").show()
+df.withColumn("bonus",when(col("level")=="Senior",(0.1*col("salary"))+col("salary")).when(col("level")=="Mid",(0.5*col("salary"))+col("salary")).otherwise(col("salary"))).show()
+df.withColumn("bonus",when(col("level")=="Senior",(0.1*col("salary"))+col("salary")).when(col("level")=="Mid",(0.5*col("salary"))+col("salary")).otherwise(col("salary"))).withColumn("annual_comp",(col("salary")+col("bonus"))).show()
+df.withColumn("bonus",when(col("level")=="Senior",(0.1*col("salary"))+col("salary")).when(col("level")=="Mid",(0.5*col("salary"))+col("salary")).otherwise(col("salary"))).withColumn("annual_comp",(col("salary")+col("bonus"))).select("name", "department", "salary","bonus","annual_comp").groupBy("department").agg(round(avg("salary"),2).alias("avg_salary")).orderBy(col("avg_salary").desc()).show()
+df.withColumn("bonus",when(col("level")=="Senior",(0.1*col("salary"))+col("salary")).when(col("level")=="Mid",(0.5*col("salary"))+col("salary")).otherwise(col("salary"))).withColumn("annual_comp",(col("salary")+col("bonus"))).orderBy(col("annual_comp").desc()).show()
+
+Exercise 2:Aggregations & Grouping >
+df.groupBy("department").agg(count("id").alias("emp_count")).orderBy(col("emp_count").desc()).show()
+df.groupBy("department").agg(max("salary").alias("max_salaries"),min("salary").alias("min_salaries")).orderBy(col("max_salaries").desc()).show()
+df.groupBy("department").agg(sum("salary").alias("total_cost")).orderBy(col("total_cost").desc()).show()
+df.groupBy("level").agg(avg("salary").alias("avg_salary")).orderBy(col("avg_salary").desc()).show()
+df.groupBy("department").agg(sum("salary").alias("total_cost")).orderBy(col("total_cost").desc()).limit(1).show()
+
+Exercise 3:Spark SQL >
+spark.sql("""
+          SELECT name as employee FROM employees 
+          WHERE salary > 75000
+          ORDER BY salary DESC
+""").show()
+spark.sql(""" 
+          SELECT COUNT(name) AS employee_count FROM employees
+          GROUP BY department
+          ORDER BY employee_count DESC
+""").show()
+spark.sql(""" 
+          SELECT name, salary FROM employees
+          ORDER BY salary DESC LIMIT 3
+""").show()
+spark.sql(""" 
+        SELECT department, avg(salary) as avg_salary
+        FROM employees
+        GROUP BY department
+        HAVING avg_salary > 70000
+""").show()
+spark.sql("""
+    SELECT 
+        name, 
+        department, 
+        salary,
+        avg_dept_salary
+    FROM (
+        SELECT 
+            name, 
+            department, 
+            salary,
+            AVG(salary) OVER(PARTITION BY department) as avg_dept_salary
+        FROM employees
+    ) 
+    WHERE salary > avg_dept_salary
+""").show()
+
+Exercise 4: Window Functions >
+window_rank=Window.partitionBy("department").orderBy(col("salary").desc())
+df.withColumn("rank",rank().over(window_rank)).select("rank", "name", "department", "salary", "level").show()
+w=Window.orderBy(col("salary").asc())
+df.withColumn("prev_amount", lag("salary", 1).over(w)).withColumn("value_change",col("salary")-round(col("prev_amount"),2)).show()
+wavg=Window.partitionBy("department").orderBy(col("salary").desc())
+df.withColumn("depart_avg",avg("salary").over(wavg)).select("name","department","salary","depart_avg").orderBy(col("depart_Avg").desc()).show()
+window_running=Window.orderBy("id").rowsBetween(Window.unboundedPreceding,Window.currentRow)
+df.withColumn("running_total",round(sum("salary").over(window_running),2)).select("name","department","salary","running_total").show()
+w2=Window.orderBy("id")
+df.withColumn("prev_sal",lag("salary",1).over(w2)).withColumn("next_sal",lead("salary",1).over(w2)).show()
+
+Exercise 5: Joins
+projects_data = [
+    (101, "Project A", 1),  # Alice
+    (102, "Project B", 2),  # Bob
+    (103, "Project C", 1),  # Alice
+    (104, "Project D", 5),  # Eve
+    (105, "Project E", 8),  # Henry
+    (106, "Project F", 10), # No employee with id=10!
+]
+
+projects_columns = ["project_id", "project_name", "id"]
+projects_df = spark.createDataFrame(projects_data, projects_columns)
+
+inner=df.join(
+    projects_df,
+    on="id",
+    how="inner"
+)
+inner.select(
+    "project_id",
+    "project_name",
+    "id", 
+    "name", 
+    "department", 
+    "salary", 
+    "level"
+).show()
+left=projects_df.join(
+    df,
+    on="id",
+    how="left"
+)
+left.select(
+    "project_id",
+    "project_name",
+).show()
+right=projects_df.join(
+    df,
+    on="id",
+    how="right"
+)
+right.select(
+    "id", 
+    "name", 
+    "department", 
+    "salary", 
+    "level"
+).show()
+df.join(projects_df,on="id",how="right").groupBy("id").agg(count("project_id")).alias("procject_count").show()
+df.join(projects_df,on="id",how="left_anti").show()
+
+
+Part 3: Real-World Scenario
+Exercise 6: Sales Analysis >
+sales_columns = ["order_id", "date", "customer", "product", "quantity", "price", "status"]
+sales_df = spark.createDataFrame(sales_data, sales_columns)
+sales_df.filter(col("status")=="completed").select(round(sum(col("quantity")*col("price")),2).alias("total_revenue")).show()
+sales_df.groupBy("customer").agg(round(sum(col("quantity")*col("price")),2).alias("total_revenue")).select("customer","total_revenue").orderBy(col("total_revenue").desc()).limit(1).show()
+sales_df.select("product").orderBy(col("quantity").desc()).limit(1).show()
+w2=Window.partitionBy(col("date")).orderBy(col("date").desc())
+sales_df.filter(col("status") == "completed").withColumn("daily_revenue", round(sum(col("quantity") * col("price")).over(w2), 2)).show()
+w3=Window.partitionBy("customer").orderBy(col("price").desc())
+sales_df.withColumn("rank",rank().over(w3)).show()
+window_running=Window.orderBy("date").rowsBetween(Window.unboundedPreceding,Window.currentRow)
+sales_df.withColumn("daily_running_total",round(sum(col("quantity") * col("price")).over(window_running),2)).show()
+sales_df.filter((col("product") == "Laptop") | (col("product") == "Mouse")).select("customer").show()
+sales_df.filter(col("status")=="cancelled").agg(count("order_id")).show()
+sales_df.agg(count("order_id")).show()
+w3=Window.partitionBy("customer")
+sales_df.withColumn("cutomer_avg_amount",avg("price").over(w3)).show()
+products = sales_df.select("product").distinct().withColumnRenamed("product", "p1")
+products_alt = products.withColumnRenamed("p1", "p2")
+all_pairs = products.join(products_alt, col("p1") < col("p2"), "inner")
+bought_together = sales_df.alias("a").join(
+    sales_df.alias("b"),
+    (col("a.customer") == col("b.customer")) & (col("a.product") < col("b.product")),
+    "inner"
+).select(col("a.product").alias("p1"), col("b.product").alias("p2")).distinct()
+all_pairs.join(bought_together, ["p1", "p2"], "left_anti").show()
+
+Part 4: Debugging Challenges
+Challenge 1: Fix the Bug >
+Bug 1: collect() is not required.
+Bug 2: no action executed (spark lazy theory)
+Bug 3: scanning and printing each row, very low
+
+Challenge 2: Optimize This >
+df1.join(df2,on="id",how="right").filter(col("status")=="completed").groupBy("catergory").sum("amount").show()
+
+Part 5: Quick Fire Round >
+1. use multiple times same data.
+2. saves data on disk or memory
+3. can make ram oom as stores everything on ram.
+4. re-partition existing partition group to improve parallelism.
+5. when joining small table with large one
+6. logic to do list to execute spark operations
+7. code optimizing
+8. count gives number of data points one integer showing total rows, show gives complete data.
+9. api is fast and sql for ease of use
+10. multiple partiion by data item, customer and showing avg data along with regular data and running sum.
+

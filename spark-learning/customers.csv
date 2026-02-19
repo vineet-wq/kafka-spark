@@ -1,0 +1,8 @@
+customer_id,customer_name,email,city
+CUST-001,Alice,alice@email.com,New York
+CUST-002,Bob,bob@email.com,London
+CUST-003,Charlie,charlie@email.com,Paris
+CUST-004,Diana,diana@email.com,Tokyo
+CUST-005,Eve,eve@email.com,Sydney
+CUST-006,Frank,frank@email.com,Berlin
+CUST-007,Grace,grace@email.com,Mumbai
